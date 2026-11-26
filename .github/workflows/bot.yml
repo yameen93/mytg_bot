@@ -1,0 +1,35 @@
+name: AUDIOS FM Telegram Bot
+
+on:
+  workflow_dispatch:
+
+  schedule:
+    - cron: "0 0,6,12,18 * * *"
+
+concurrency:
+  group: audiosfm-telegram-bot
+  cancel-in-progress: false
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    steps:
+      - name: Download Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Requirements
+        run: |
+          pip install -r requirements.txt
+
+      - name: Start Telegram Bot
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          python bot.py
