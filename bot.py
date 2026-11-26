@@ -14,7 +14,7 @@ MINI_APP_URL = "https://t.me/AudiosFM2_bot/audiosfm2"
 DELETE_AFTER = 60
 
 WELCOME_MESSAGE = """
-🎧 Welcome to AUDIOS FM!
+🎧 Welcome to Free Story!
 
 ❤️ Please Join Our Channels
 
