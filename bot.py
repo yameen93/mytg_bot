@@ -1,3 +1,4 @@
+
 import os
 import requests
 import time
@@ -6,12 +7,72 @@ import json
 # ---------------------------------
 # SETTINGS
 # ---------------------------------
+
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 API = f"https://api.telegram.org/bot{BOT_TOKEN}/"
 
 MINI_APP_URL = "https://t.me/AudiosFM2_bot/audiosfm2"
 
-DELETE_AFTER = 60
+VIDEO_FILE = "video.mp4"
+
+WELCOME_DELETE_AFTER = 60
+VIDEO_DELETE_AFTER = 3600
+
+pending_deletions = []
+
+
+# ---------------------------------
+# CHANNEL BUTTONS
+# ---------------------------------
+
+def get_keyboard():
+
+    return {
+        "inline_keyboard": [
+            [{
+                "text": "🎧 Bagger Husband Free",
+                "url": "https://t.me/Bagger_insaan"
+            }],
+            [{
+                "text": "📢 Main Channel",
+                "url": "https://t.me/all_free_pocket"
+            }],
+            [{
+                "text": "💬 Discussion",
+                "url": "https://t.me/free_meansfree"
+            }],
+            [{
+                "text": "📖 Open Story",
+                "url": MINI_APP_URL
+            }]
+        ]
+    }
+
+
+# ---------------------------------
+# TELEGRAM API
+# ---------------------------------
+
+def api(method, data=None, files=None):
+
+    try:
+        response = requests.post(
+            API + method,
+            data=data,
+            files=files,
+            timeout=120
+        )
+
+        return response.json()
+
+    except Exception as e:
+        print("API Error:", e)
+        return {}
+
+
+# ---------------------------------
+# SEND WELCOME MESSAGE
+# ---------------------------------
 
 WELCOME_MESSAGE = """
 🎧 Welcome to Audios FM!
@@ -23,65 +84,6 @@ WELCOME_MESSAGE = """
 धन्यवाद! ❤️
 """
 
-# ---------------------------------
-# CHANNEL BUTTONS
-# ---------------------------------
-
-def get_keyboard():
-
-    return {
-        "inline_keyboard": [
-            [
-                {
-                    "text": "🎧 Bagger Husband Free",
-                    "url": "https://t.me/Bagger_insaan"
-                }
-            ],
-            [
-                {
-                    "text": "📢 Main Channel",
-                    "url": "https://t.me/all_free_pocket"
-                }
-            ],
-            [
-                {
-                    "text": "💬 Discussion",
-                    "url": "https://t.me/free_meansfree"
-                }
-            ],
-            [
-                {
-                    "text": "📖 Open Story",
-                    "url": MINI_APP_URL
-                }
-            ]
-        ]
-    }
-
-
-# ---------------------------------
-# TELEGRAM API
-# ---------------------------------
-
-def api(method, data=None):
-
-    try:
-        response = requests.post(
-            API + method,
-            data=data,
-            timeout=30
-        )
-
-        return response.json()
-
-    except Exception as e:
-        print("API Error:", e)
-        return {}
-
-
-# ---------------------------------
-# SEND MESSAGE
-# ---------------------------------
 
 def send_join_message(chat_id):
 
@@ -95,22 +97,67 @@ def send_join_message(chat_id):
     })
 
     if result.get("ok"):
+
         message_id = result["result"]["message_id"]
 
-        # Delete after 60 seconds
         pending_deletions.append(
-            (time.time() + DELETE_AFTER, chat_id, message_id)
+            (time.time() + WELCOME_DELETE_AFTER,
+             chat_id, message_id)
         )
 
-        print("Message sent:", message_id)
+        print("Welcome sent:", message_id)
+
+        return True
+
+    print("Welcome failed:", result)
+
+    return False
+
+
+# ---------------------------------
+# SEND VIDEO
+# ---------------------------------
+
+def send_video(chat_id):
+
+    if not os.path.isfile(VIDEO_FILE):
+        print("VIDEO FILE NOT FOUND:", VIDEO_FILE)
+        return
+
+    try:
+
+        with open(VIDEO_FILE, "rb") as video:
+
+            result = api("sendVideo", {
+                "chat_id": chat_id,
+                "caption": "🎬 Welcome to Audios FM! ❤️"
+            }, files={
+                "video": video
+            })
+
+        if result.get("ok"):
+
+            message_id = result["result"]["message_id"]
+
+            pending_deletions.append(
+                (time.time() + VIDEO_DELETE_AFTER,
+                 chat_id, message_id)
+            )
+
+            print("Video sent:", message_id)
+            print("Video will delete after 1 hour.")
+
+        else:
+            print("Video sending failed:", result)
+
+    except Exception as e:
+
+        print("Video Error:", e)
 
 
 # ---------------------------------
 # DELETE EXPIRED MESSAGES
 # ---------------------------------
-
-pending_deletions = []
-
 
 def process_deletions():
 
@@ -130,6 +177,7 @@ def process_deletions():
             print("Deleted:", message_id, result.get("ok"))
 
         else:
+
             remaining.append(
                 (delete_time, chat_id, message_id)
             )
@@ -150,8 +198,11 @@ def process_update(update):
 
     chat_id = message["chat"]["id"]
 
-    # Respond to every incoming message
+    # Send welcome message first
     send_join_message(chat_id)
+
+    # Then send video
+    send_video(chat_id)
 
 
 # ---------------------------------
